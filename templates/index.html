@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coral Reef AI - Detection & Health Classification</title>
+  <meta name="description" content="Deep learning system for coral reef health classification and 14-category species identification using EfficientNet-B0 and ResNet50 with Grad-CAM visualization.">
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <!-- Ambient underwater ocean background: caustics & bubbles -->
+  <div class="ocean-ambient" aria-hidden="true">
+    <div class="ocean-caustics"></div>
+    <div class="ocean-light-rays"></div>
+    <div class="ambient-bubble" style="left: 8%; width: 22px; height: 22px; animation-duration: 12s; animation-delay: 0s;"></div>
+    <div class="ambient-bubble" style="left: 18%; width: 14px; height: 14px; animation-duration: 17s; animation-delay: 3s;"></div>
+    <div class="ambient-bubble" style="left: 32%; width: 30px; height: 30px; animation-duration: 20s; animation-delay: 1.5s;"></div>
+    <div class="ambient-bubble" style="left: 52%; width: 16px; height: 16px; animation-duration: 14s; animation-delay: 6s;"></div>
+    <div class="ambient-bubble" style="left: 68%; width: 26px; height: 26px; animation-duration: 23s; animation-delay: 2s;"></div>
+    <div class="ambient-bubble" style="left: 82%; width: 12px; height: 12px; animation-duration: 15s; animation-delay: 4.5s;"></div>
+    <div class="ambient-bubble" style="left: 92%; width: 24px; height: 24px; animation-duration: 18s; animation-delay: 7s;"></div>
+  </div>
+
+  <!-- Header & Navbar -->
+  <header class="navbar">
+    <div class="container nav-container">
+      <a href="#analyze" class="nav-brand">
+        <div class="brand-icon">
+          <!-- Coral reef SVG icon -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-title">CoralReef AI</span>
+          <span class="brand-badge">Marine Bio DL</span>
+        </div>
+      </a>
+
+      <nav>
+        <ul class="nav-menu">
+          <li><a href="#analyze" class="nav-link active">Analyze</a></li>
+          <li><a href="#about" class="nav-link">About</a></li>
+        </ul>
+      </nav>
+
+      <a href="#analyze" class="nav-cta">Analyze Reef</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Analyzer Section (Main Drop Box & Controls) -->
+    <section id="analyze" class="analyzer-section">
+      <div class="container">
+        <div class="section-header">
+          <div class="hero-pill">
+            <span class="hero-pill-dot"></span>
+            <span>Underwater AI Diagnostic &bull; Coral Health, 14-Species Recognition & YOLOv8 Detection</span>
+          </div>
+          <h1 class="section-title">
+            Underwater Coral Reef <span class="hero-title-highlight">Diagnostic Studio</span>
+          </h1>
+          <p class="section-subtitle">
+            Upload underwater benthic survey photography to perform instant multi-algorithm coral health assessment with EfficientNet-B0, YOLOv8 bounding box health localization, ResNet50 taxonomic categorization, and Grad-CAM spatial heatmaps.
+          </p>
+        </div>
+
+        <div class="analyzer-grid">
+          <div class="upload-card">
+            <!-- Drag & Drop Zone -->
+            <div id="dropzone" class="dropzone">
+              <div class="dropzone-icon">
+                <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"></path>
+                  <path d="M12 12v9"></path>
+                  <path d="m16 16-4-4-4 4"></path>
+                </svg>
+              </div>
+              <h3 class="dropzone-title">Drop your reef survey photograph here</h3>
+              <p class="dropzone-sub">Supports JPG, JPEG, and PNG files up to 16MB &bull; Click to browse</p>
+              <button type="button" id="browse-btn" class="btn btn-secondary btn-sm">
+                Browse Files
+              </button>
+              <input type="file" id="file-input" class="file-input" accept="image/jpeg, image/jpg, image/png">
+            </div>
+
+            <!-- Preview Container -->
+            <div id="preview-container" class="preview-container">
+              <div class="preview-wrapper">
+                <img id="preview-img" class="preview-img" alt="Selected reef preview">
+                <div class="preview-meta">
+                  <span id="preview-filename" class="preview-filename">filename.jpg</span>
+                  <div class="preview-actions">
+                    <button type="button" id="remove-btn" class="btn btn-remove btn-sm">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Preset Testing Samples -->
+            <div class="samples-bar">
+              <span class="samples-label">Quick Aquarium Test Samples:</span>
+              <div class="samples-list">
+                <button type="button" class="sample-chip" data-filename="healthy.jpg">
+                  🪸 healthy.jpg
+                </button>
+                <button type="button" class="sample-chip" data-filename="bleached.jpg">
+                  🪸 bleached.jpg
+                </button>
+                <button type="button" class="sample-chip" data-filename="cc_reef.jpg">
+                  🌊 cc_reef.jpg
+                </button>
+                <button type="button" class="sample-chip" data-filename="porites.jpg">
+                  🪸 porites.jpg
+                </button>
+                <button type="button" class="sample-chip" data-filename="pv.jpg">
+                  🪸 pv.jpg
+                </button>
+              </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="upload-controls">
+              <button type="button" id="analyze-btn" class="btn btn-primary" disabled>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                Analyze Reef Image
+              </button>
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="loading-indicator" class="loading-indicator">
+              <div class="loading-spinner"></div>
+              <div class="loading-text">Diving Deep: Evaluating Reef Neural Networks...</div>
+              <div class="loading-subtext">Running EfficientNet-B0 health inspection, YOLOv8 coral health object detection, and ResNet50 Grad-CAM spatial localization.</div>
+            </div>
+
+            <!-- Error Alert -->
+            <div id="error-alert" class="alert-error">
+              <strong>Error: </strong><span id="error-message">An unexpected error occurred.</span>
+            </div>
+          </div>
+
+          <!-- Results Section (Dynamic) -->
+          <div id="results-container" class="results-container">
+            <div class="results-header">
+              <h3 class="results-title">Diagnostic Results</h3>
+              <span class="model-tag">Live ML Inference</span>
+            </div>
+
+            <!-- Two-Column Model Results -->
+            <div class="results-models-grid">
+              
+              <!-- 1. Health Classification Card -->
+              <div class="result-card">
+                <div class="card-header-badge">
+                  <span class="model-tag">Health Assessment</span>
+                  <span id="health-confidence-text" class="stat-desc">Confidence: --%</span>
+                </div>
+                <h4 class="card-heading">Coral Health Condition</h4>
+
+                <div id="health-status-box" class="health-status-box healthy">
+                  <div class="status-icon">🪸</div>
+                  <div>
+                    <div id="health-status-text" class="status-info-title">Analyzing...</div>
+                    <div class="status-info-sub">Binary Health Classification Assessment</div>
+                  </div>
+                </div>
+
+                <div class="prob-bars-group">
+                  <div class="prob-row">
+                    <div class="prob-label-row">
+                      <span class="prob-name">Healthy</span>
+                      <span id="prob-healthy-val" class="prob-val">--%</span>
+                    </div>
+                    <div class="prob-track">
+                      <div id="prob-healthy-bar" class="prob-fill healthy" style="width: 0%;"></div>
+                    </div>
+                  </div>
+
+                  <div class="prob-row">
+                    <div class="prob-label-row">
+                      <span class="prob-name">Bleached</span>
+                      <span id="prob-bleached-val" class="prob-val">--%</span>
+                    </div>
+                    <div class="prob-track">
+                      <div id="prob-bleached-bar" class="prob-fill bleached" style="width: 0%;"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 2. Species Classification Card -->
+              <div class="result-card">
+                <div class="card-header-badge">
+                  <span class="model-tag">Taxonomy & Benthic Class</span>
+                  <span id="species-confidence-val" class="stat-desc">Confidence: --%</span>
+                </div>
+                <h4 class="card-heading">Reef Category / Species</h4>
+
+                <div class="species-dominant-title">
+                  <span id="species-common-name">Analyzing...</span>
+                </div>
+                <div id="species-raw-class" class="species-raw-name">Class: --</div>
+
+                <div class="species-info-tags">
+                  <span id="species-conservation-tag" class="info-tag">Status: --</span>
+                  <span id="species-risk-tag" class="info-tag">Bleaching Risk: --</span>
+                </div>
+
+                <p id="species-description" class="species-desc">
+                  Category details and ecological traits will appear here once analysis completes.
+                </p>
+
+                <!-- Top Predicted Species Breakdown -->
+                <div class="comp-title">Top Predicted Classes</div>
+                <div id="top-species-list" class="prob-bars-group" style="margin-bottom: 20px;">
+                  <!-- Populated by JS -->
+                </div>
+
+                <!-- Spatial Area Composition Estimate -->
+                <div class="comp-title">Area Composition Estimate</div>
+                <div id="composition-chips" class="comp-chips">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. YOLO Coral Health Detection Section -->
+            <div id="yolo-detection-card" class="yolo-card">
+              <div class="card-header-badge">
+                <div class="header-badge-group">
+                  <span class="model-tag yolo-tag">YOLOv8 Object Detection</span>
+                  <span class="model-tag-sub">Model: best.pt</span>
+                </div>
+                <span id="yolo-detected-count-badge" class="stat-desc">Detections: 0</span>
+              </div>
+
+              <div class="yolo-title-row">
+                <div>
+                  <h4 class="card-heading">YOLO Coral Health Classification & Spatial Detection</h4>
+                  <p class="yolo-subtitle">
+                    Localizes and classifies individual coral colonies across the reef bed into <strong>Healthy Coral</strong> vs <strong>Coral Bleaching</strong> bounding boxes.
+                  </p>
+                </div>
+                <div id="yolo-overall-status-pill" class="yolo-status-pill healthy">
+                  <span class="status-dot"></span>
+                  <span id="yolo-dominant-condition-text">Analyzing Corals...</span>
+                </div>
+              </div>
+
+              <!-- Metrics Summary Bar -->
+              <div class="yolo-metrics-grid">
+                <div class="yolo-metric-card total">
+                  <div class="metric-icon">🎯</div>
+                  <div class="metric-data">
+                    <span id="yolo-total-count" class="metric-num">0</span>
+                    <span class="metric-label">Total Corals Located</span>
+                  </div>
+                </div>
+
+                <div class="yolo-metric-card healthy">
+                  <div class="metric-icon">🪸</div>
+                  <div class="metric-data">
+                    <span id="yolo-healthy-count" class="metric-num">0</span>
+                    <span class="metric-label">Healthy Colonies</span>
+                  </div>
+                </div>
+
+                <div class="yolo-metric-card bleached">
+                  <div class="metric-icon">⚠️</div>
+                  <div class="metric-data">
+                    <span id="yolo-bleached-count" class="metric-num">0</span>
+                    <span class="metric-label">Bleached Colonies</span>
+                  </div>
+                </div>
+
+                <div class="yolo-metric-card ratio">
+                  <div class="metric-icon">📊</div>
+                  <div class="metric-data">
+                    <span id="yolo-bleach-ratio" class="metric-num">0%</span>
+                    <span class="metric-label">Bleaching Incidence</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Main Visualizer Grid (Annotated Image & Detections List) -->
+              <div class="yolo-visualizer-grid">
+                <!-- Annotated Bounding Box Image Preview -->
+                <div class="yolo-preview-pane">
+                  <div class="yolo-pane-header">
+                    <div class="pane-title-wrap">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                        <polyline points="21 15 16 10 5 21"></polyline>
+                      </svg>
+                      <span>Annotated Bounding Box Visualizer</span>
+                    </div>
+                    <div class="legend-pills">
+                      <span class="legend-pill healthy"><span class="legend-color-box healthy"></span> Healthy Coral</span>
+                      <span class="legend-pill bleached"><span class="legend-color-box bleached"></span> Coral Bleaching</span>
+                    </div>
+                  </div>
+
+                  <div class="yolo-image-wrap">
+                    <img id="yolo-annotated-img" class="yolo-annotated-img" alt="YOLO Annotated Coral Health Detection">
+                    <div id="yolo-no-detections" class="yolo-empty-state" style="display: none;">
+                      <div class="empty-icon">🌊</div>
+                      <h5>No Coral Colonies Detected</h5>
+                      <p>The YOLOv8 model did not locate colonies above the 25% confidence threshold.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Detection Table & Breakdown List -->
+                <div class="yolo-detections-pane">
+                  <div class="yolo-pane-header">
+                    <div class="pane-title-wrap">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="8" y1="6" x2="21" y2="6"></line>
+                        <line x1="8" y1="12" x2="21" y2="12"></line>
+                        <line x1="8" y1="18" x2="21" y2="18"></line>
+                        <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                        <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                        <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                      </svg>
+                      <span>Detected Colony List</span>
+                    </div>
+                    <span id="yolo-badge-summary" class="mini-counter">0 Items</span>
+                  </div>
+
+                  <div id="yolo-detections-list" class="yolo-detections-list">
+                    <!-- Populated dynamically by script.js -->
+                  </div>
+                </div>
+              </div>
+
+              <!-- Ecological Annotation Footnote -->
+              <div class="yolo-info-footer">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>
+                  <strong>YOLOv8 Architecture:</strong> This dedicated object detection model evaluates spatial coordinates directly from benthic survey imagery, distinguishing individual colonies experiencing chlorophyll loss and thermal stress (Bleached) from robust colonies (Healthy).
+                </span>
+              </div>
+            </div>
+
+            <!-- Grad-CAM Heatmap Comparison -->
+            <div class="gradcam-card">
+              <div class="card-header-badge">
+                <span class="model-tag">Interpretability Analysis</span>
+                <span class="stat-desc">Layer: layer4[-1] Conv Output</span>
+              </div>
+              <h4 class="card-heading">Grad-CAM Spatial Localization Comparison</h4>
+
+              <div class="gradcam-grid">
+                <!-- Original Image Pane -->
+                <div class="gradcam-pane">
+                  <div class="gradcam-pane-label">
+                    <span>Original Upload</span>
+                  </div>
+                  <div class="gradcam-img-wrap">
+                    <img id="original-compare-img" class="gradcam-img" alt="Original upload preview">
+                  </div>
+                </div>
+
+                <!-- Grad-CAM Overlay Pane -->
+                <div class="gradcam-pane">
+                  <div class="gradcam-pane-label">
+                    <span>Grad-CAM Activation Overlay</span>
+                  </div>
+                  <div class="gradcam-img-wrap">
+                    <img id="gradcam-heatmap-img" class="gradcam-img" alt="Grad-CAM Activation Heatmap">
+                    <div id="gradcam-empty-notice" class="gradcam-notice" style="display: none;">
+                      Heatmap overlay not available for this run.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="gradcam-notice">
+                <strong>How to interpret Grad-CAM:</strong> The heatmap highlights the exact spatial pixel regions that produced the highest gradient activations in ResNet50's final convolutional layer, guiding the model toward its dominant classification. Red and yellow regions contributed most strongly to the decision.
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="about-section">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-tag">Project Overview</span>
+          <h2 class="section-title">About CoralReef AI</h2>
+          <p class="section-subtitle">
+            Deep Learning-Based Coral Reef Detection and Classification in Underwater Environments.
+          </p>
+        </div>
+
+        <div class="about-grid">
+          <div class="about-text">
+            <h3>Automating Benthic Marine Surveys</h3>
+            <p>
+              Coral reefs represent some of the most biodiverse and fragile ecosystems on Earth. Traditional reef health assessment relies on manual scuba transect surveys and time-intensive point-count photo annotation by marine biologists.
+            </p>
+            <p>
+              This project provides an automated, non-invasive deep learning pipeline that combines robust whole-image health classification with 14-category taxonomic categorization and visual explainability.
+            </p>
+
+            <div class="about-points">
+              <div class="about-point-card">
+                <h4>Automated Screening</h4>
+                <p>Rapidly triage large volumes of benthic photographic surveys for signs of coral bleaching.</p>
+              </div>
+              <div class="about-point-card">
+                <h4>Explainable AI</h4>
+                <p>Grad-CAM visualizations ensure marine scientists can verify exactly which visual regions drove predictions.</p>
+              </div>
+              <div class="about-point-card">
+                <h4>Conservation Decision-Support</h4>
+                <p>Provides standardized category breakdowns to support marine protected area monitoring.</p>
+              </div>
+              <div class="about-point-card">
+                <h4>Lightweight Deployment</h4>
+                <p>Self-contained Flask architecture that runs entirely on local consumer hardware without cloud dependencies.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="classes-card">
+            <h4 class="classes-card-title">14 Supported Reef Categories</h4>
+            <div class="classes-tags">
+              <span class="class-tag">acropora</span>
+              <span class="class-tag">algae</span>
+              <span class="class-tag">broken_coral_rubble</span>
+              <span class="class-tag">crustose_coralline_algae</span>
+              <span class="class-tag">dead_coral</span>
+              <span class="class-tag">macroalgae</span>
+              <span class="class-tag">millepora</span>
+              <span class="class-tag">montastraea</span>
+              <span class="class-tag">montipora</span>
+              <span class="class-tag">pavona</span>
+              <span class="class-tag">pocillopora</span>
+              <span class="class-tag">porites</span>
+              <span class="class-tag">sand</span>
+              <span class="class-tag">turf</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-content">
+      <div class="footer-brand">
+        <div class="brand-icon" style="width: 28px; height: 28px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+          </svg>
+        </div>
+        <span>Coral Reef Detection & Classification &bull; Marine Deep Learning</span>
+      </div>
+      <div>
+        <span>Built with PyTorch &bull; Flask &bull; YOLOv8 (best.pt) &bull; EfficientNet-B0 &bull; ResNet50</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
